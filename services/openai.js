@@ -44,3 +44,44 @@ function buildResponseOptions() {
     include: ["web_search_call.action.sources"]
   };
 }
+//Add function to verify text messages and transcripts
+export async function verifyTextMessage({ messageText, transcript }) {
+  const content = [
+    transcript ? `Forwarded media transcript:\n${transcript}` : null,
+    messageText ? `Forwarded message text:\n${messageText}` : null,
+    "Assess whether this looks legitimate, misleading, or too uncertain to trust."
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const response = await client.responses.create({
+    ...buildResponseOptions(),
+    input: content
+  });
+  return response.output_text.trim();
+}
+//Add function to verify image messages
+export async function verifyImageMessage({ messageText, imageDataUrl }) {
+  const response = await client.responses.create({
+    ...buildResponseOptions(),
+    input: [
+      {
+        role: "user",
+        content: [
+          {
+            type: "input_text",
+            text: [
+              "This image was forwarded in WhatsApp.",
+              messageText ? `Caption or extra text:\n${messageText}` : "No caption was included.",
+              "If the image appears to show an official notice, advisory, flyer, or screenshot, search the web to see whether matching official information exists."
+            ].join("\n\n")
+          },
+          {
+            type: "input_image",
+            image_url: imageDataUrl
+          }
+        ]
+      }
+    ]
+  });
+  return response.output_text.trim();
+}
